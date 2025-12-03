@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>詞語建築師 - 小學中文進階版</title>
+    <style>
+        /* 引入楷體字型，模擬書寫感 */
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600&family=Zen+Kai+Sharp&display=swap');
+
+        :root {
+            --primary-bg: #fff1e6;
+            --base-color: #6d597a;
+            --bubble-color: #b56576;
+            --highlight: #e56b6f;
+        }
+
+        body {
+            font-family: 'Zen Kai Sharp', 'Noto Serif TC', serif; /* 優先使用楷體 */
+            background-color: var(--primary-bg);
+            margin: 0;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            user-select: none;
+        }
+
+        /* --- 遊戲頭部 --- */
+        header {
+            padding: 10px 20px;
+            background: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            z-index: 10;
+        }
+
+        .status-box { font-size: 1.2rem; font-weight: bold; color: var(--base-color); }
+
+        /* --- 遊戲主畫面 --- */
+        #game-container {
+            position: relative;
+            flex: 1;
+            overflow: hidden;
+            background: radial-gradient(circle at bottom, #ffe8d6 0%, #fff1e6 70%);
+        }
+
+        /* --- 核心字 (基地) --- */
+        #base-station {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 120px;
+            height: 120px;
+            background: white;
+            border: 4px solid var(--base-color);
+            border-radius: 15px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 4rem;
+            color: var(--base-color);
+            box-shadow: 0 -5px 15px rgba(0,0,0,0.1);
+            z-index: 5;
+            transition: transform 0.2s;
+        }
+        
+        #base-station::after {
+            content: '核心字';
+            position: absolute;
+            bottom: -25px;
+            font-size: 1rem;
+            color: #888;
+            font-family: sans-serif;
+        }
+
+        #base-station.pulse {
+            animation: pulse-base 0.5s ease-in-out;
+        }
+
+        @keyframes pulse-base {
+            0% { transform: translateX(-50%) scale(1); border-color: var(--base-color); }
+            50% { transform: translateX(-50%) scale(1.1); border-color: #4ecdc4; }
+            100% { transform: translateX(-50%) scale(1); border-color: var(--base-color); }
+        }
+
+        /* --- 掉落的字泡泡 --- */
+        .bubble {
+            position: absolute;
+            width: 70px;
+            height: 70px;
+            background: white;
+            border: 2px solid var(--bubble-color);
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2rem;
+            color: var(--base-color);
+            cursor: pointer;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.1);
+            transition: transform 0.1s, background 0.2s;
+            z-index: 2;
+        }
+
+        .bubble:active { transform: scale(0.9); background: #eee; }
+
+        /* --- 彈窗 (Modal) --- */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7);
+            z-index: 50;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .card {
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            text-align: center;
+            width: 80%;
+            max-width: 400px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            border-top: 10px solid var(--highlight);
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .big-word {
+            font-size: 4rem;
+            color: var(--base-color);
+            margin: 10px 0;
+            letter-spacing: 5px;
+        }
+
+        .meaning { font-size: 1.2rem; color: #555; margin-bottom: 20px; font-family: sans-serif;}
+        
+        .btn {
+            background: var(--highlight);
+            color: white;
+            border: none;
+            padding: 10px 30px;
+            font-size: 1.2rem;
+            border-radius: 30px;
+            cursor: pointer;
+        }
+
+        /* --- 開始畫面 --- */
+        #start-screen {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(255,241,230, 0.98);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        h1 { color: var(--base-color); font-size: 2.5rem; margin-bottom: 10px; }
+        .instruction { font-size: 1.1rem; color: #666; max-width: 300px; text-align: center; margin-bottom: 30px; line-height: 1.6; }
+        
+        @keyframes popIn { from{transform: scale(0.8); opacity:0;} to{transform: scale(1); opacity:1;} }
+        
+        /* 提示動畫 */
+        .feedback-text {
+            position: absolute;
+            font-size: 2rem;
+            font-weight: bold;
+            pointer-events: none;
+            opacity: 0;
+            transition: all 0.5s;
+        }
+
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="status-box">得分: <span id="score">0</span></div>
+        <div class="status-box">生命: <span id="lives">❤️❤️❤️</span></div>
+    </header>
+
+    <div id="game-container">
+        <div id="base-station">?</div>
+        </div>
+
+    <div id="start-screen">
+        <h1>🏗️ 詞語建築師</h1>
+        <p class="instruction">
+            適合：小二至小四<br>
+            玩法：<br>
+            1. 讀出底部的<b>核心字</b>。<br>
+            2. 點擊掉下來的字，將它們組合成<b>正確的詞語</b>。<br>
+            (例如：底部是「功」，點擊「課」變「功課」)
+        </p>
+        <button class="btn" onclick="startGame()">開始挑戰</button>
+    </div>
+
+    <div class="modal-overlay" id="result-modal">
+        <div class="card">
+            <h3>✨ 配對成功！</h3>
+            <div class="big-word" id="modal-word">功課</div>
+            <div class="meaning" id="modal-desc">指學校安排給學生的作業。</div>
+            <button class="btn" onclick="nextRound()">下一題 ➡️</button>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. P2-P4 難度詞庫資料 (Data Structure) ---
+        // base: 核心字
+        // matches: 正確的配對字，以及配對後的詞義
+        const levelData = [
+            {
+                base: "功",
+                matches: [
+                    { char: "課", word: "功課", desc: "老師給學生的作業 (Homework)" },
+                    { char: "夫", word: "功夫", desc: "本領、造詣或武術 (Kung Fu/Skill)" },
+                    { char: "勞", word: "功勞", desc: "對事情有貢獻 (Contribution)" }
+                ]
+            },
+            {
+                base: "展",
+                matches: [
+                    { char: "覽", word: "展覽", desc: "陳列物品供人參觀 (Exhibition)" },
+                    { char: "開", word: "展開", desc: "張開或大規模進行 (Unfold/Launch)" },
+                    { char: "望", word: "展望", desc: "對未來的觀察與預測 (Outlook)" }
+                ]
+            },
+            {
+                base: "整",
+                matches: [
+                    { char: "齊", word: "整齊", desc: "有條理，不凌亂 (Tidy)" },
+                    { char: "理", word: "整理", desc: "收拾、使有條理 (Organize)" },
+                    { char: "潔", word: "整潔", desc: "整齊清潔 (Clean and tidy)" }
+                ]
+            },
+            {
+                base: "備",
+                matches: [
+                    { char: "準", word: "準備", desc: "預先安排 (Prepare)" },
+                    { char: "完", word: "完備", desc: "齊全而沒有缺漏 (Complete)" },
+                    { char: "設", word: "設備", desc: "建築或器物 (Equipment)" }
+                ]
+            },
+            {
+                base: "精",
+                matches: [
+                    { char: "神", word: "精神", desc: "意識、氣力 (Spirit/Energy)" },
+                    { char: "彩", word: "精彩", desc: "出色、美妙 (Brilliant)" },
+                    { char: "靈", word: "精靈", desc: "機警聰明 (Clever/Smart)" }
+                ]
+            },
+            {
+                base: "環",
+                matches: [
+                    { char: "境", word: "環境", desc: "周圍的情況 (Environment)" },
+                    { char: "保", word: "環保", desc: "環境保護的縮寫 (Environmental Protection)" },
+                    { char: "循", word: "循環", desc: "周而復始的運動 (Cycle)" }
+                ]
+            }
+        ];
+
+        // 隨機干擾字庫 (常見但容易區分的字)
+        const distractors = ["的", "了", "和", "是", "不", "在", "有", "個", "人", "這", "中", "大", "為", "上", "小", "一", "二", "三"];
+
+        // --- 2. 遊戲變數 ---
+        let currentLevelIndex = 0;
+        let currentTarget = {}; // 當前的題目數據
+        let score = 0;
+        let lives = 3;
+        let gameLoop, spawnLoop;
+        let activeBubbles = [];
+        let isPaused = false;
+        
+        const container = document.getElementById('game-container');
+        const baseStation = document.getElementById('base-station');
+        const scoreEl = document.getElementById('score');
+        const livesEl = document.getElementById('lives');
+
+        // --- 3. 語音系統 (強制粵語) ---
+        function speak(text) {
+            if (!window.speechSynthesis) return;
+            window.speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance(text);
+            u.lang = 'zh-HK'; 
+            u.rate = 0.9;
+            const voices = window.speechSynthesis.getVoices();
+            const hkVoice = voices.find(v => v.lang === 'zh-HK');
+            if(hkVoice) u.voice = hkVoice;
+            window.speechSynthesis.speak(u);
+        }
+
+        // --- 4. 遊戲流程控制 ---
+        function startGame() {
+            document.getElementById('start-screen').style.display = 'none';
+            score = 0;
+            lives = 3;
+            updateStatus();
+            
+            // 洗牌題目
+            levelData.sort(() => 0.5 - Math.random());
+            currentLevelIndex = 0;
+            
+            loadLevel();
+            
+            // 啟動迴圈
+            isPaused = false;
+            gameLoop = requestAnimationFrame(updatePhysics);
+            spawnLoop = setInterval(spawnBubble, 1500); // 每1.5秒生成一個泡泡
+        }
+
+        function loadLevel() {
+            // 如果題目用完了，重新洗牌
+            if (currentLevelIndex >= levelData.length) {
+                currentLevelIndex = 0;
+                levelData.sort(() => 0.5 - Math.random());
+            }
+
+            currentTarget = levelData[currentLevelIndex];
+            
+            // 更新核心字顯示
+            baseStation.innerText = currentTarget.base;
+            
+            // 動畫效果
+            baseStation.classList.remove('pulse');
+            void baseStation.offsetWidth; // trigger reflow
+            baseStation.classList.add('pulse');
+
+            // 朗讀提示
+            setTimeout(() => {
+                speak(`請讀出這個字：${currentTarget.base}... 然後找出可以配對的字。`);
+            }, 500);
+        }
+
+        function spawnBubble() {
+            if (isPaused) return;
+
+            const bubble = document.createElement('div');
+            bubble.classList.add('bubble');
+
+            // 決定內容：40% 機率是正確字，60% 是干擾字
+            let charContent, isMatch, matchData;
+            
+            if (Math.random() < 0.4) {
+                // 選一個正確答案
+                const randomMatch = currentTarget.matches[Math.floor(Math.random() * currentTarget.matches.length)];
+                charContent = randomMatch.char;
+                isMatch = true;
+                matchData = randomMatch;
+            } else {
+                // 選干擾字 (確保不與正確答案重複)
+                do {
+                    charContent = distractors[Math.floor(Math.random() * distractors.length)];
+                } while (currentTarget.matches.some(m => m.char === charContent));
+                isMatch = false;
+            }
+
+            bubble.innerText = charContent;
+            
+            // 設定隨機位置 (X軸)
+            const maxLeft = container.clientWidth - 70;
+            bubble.style.left = Math.random() * maxLeft + 'px';
+            bubble.style.top = '-80px';
+            
+            // 綁定資料
+            bubble.dataset.isMatch = isMatch;
+            if (isMatch) {
+                bubble.dataset.word = matchData.word;
+                bubble.dataset.desc = matchData.desc;
+            }
+
+            // 點擊事件
+            bubble.onmousedown = (e) => handleBubbleClick(e, bubble);
+            bubble.ontouchstart = (e) => handleBubbleClick(e, bubble);
+
+            container.appendChild(bubble);
+            activeBubbles.push({ el: bubble, y: -80, speed: 2 + Math.random() }); // 隨機速度
+        }
+
+        function updatePhysics() {
+            if (!isPaused) {
+                for (let i = activeBubbles.length - 1; i >= 0; i--) {
+                    let obj = activeBubbles[i];
+                    obj.y += obj.speed;
+                    obj.el.style.top = obj.y + 'px';
+
+                    // 檢查是否到底部
+                    if (obj.y > container.clientHeight - 80) {
+                        // 移除
+                        obj.el.remove();
+                        activeBubbles.splice(i, 1);
+                        // 如果漏掉正確答案，不扣分，因為可能還會再出現
+                    }
+                }
+            }
+            gameLoop = requestAnimationFrame(updatePhysics);
+        }
+
+        function handleBubbleClick(e, bubble) {
+            e.preventDefault();
+            if (isPaused) return;
+
+            const isMatch = bubble.dataset.isMatch === 'true';
+
+            if (isMatch) {
+                // 答對邏輯
+                score += 10;
+                bubble.style.background = '#4ecdc4'; // 變綠
+                bubble.style.color = 'white';
+                
+                showFeedback(e.clientX, e.clientY, "✅");
+                
+                // 暫停遊戲，顯示結果
+                pauseGame();
+                
+                // 讀出完整詞語
+                const fullWord = bubble.dataset.word;
+                const desc = bubble.dataset.desc;
+                
+                showResultModal(fullWord, desc);
+
+            } else {
+                // 答錯邏輯
+                score = Math.max(0, score - 5);
+                lives--;
+                updateStatus();
+                
+                bubble.style.background = '#e56b6f'; // 變紅
+                bubble.style.transform = 'scale(0)';
+                
+                showFeedback(e.clientX, e.clientY, "❌");
+                speak(bubble.innerText); // 讀出錯字
+
+                setTimeout(() => {
+                    bubble.remove();
+                    // 從陣列中移除
+                    activeBubbles = activeBubbles.filter(b => b.el !== bubble);
+                }, 200);
+
+                if (lives <= 0) {
+                    alert("遊戲結束！再接再厲！");
+                    location.reload();
+                }
+            }
+            updateStatus();
+        }
+
+        function showResultModal(word, desc) {
+            const modal = document.getElementById('result-modal');
+            document.getElementById('modal-word').innerText = word;
+            document.getElementById('modal-desc').innerText = desc;
+            
+            modal.style.display = 'flex';
+            
+            // 語音朗讀：先讀詞，稍微停頓，再讀意思(可選)
+            // 這裡只讀詞語，加深印象
+            setTimeout(() => speak(word), 200);
+        }
+
+        function nextRound() {
+            document.getElementById('result-modal').style.display = 'none';
+            
+            // 清空場上的泡泡，避免混淆
+            activeBubbles.forEach(obj => obj.el.remove());
+            activeBubbles = [];
+
+            // 換下一題
+            currentLevelIndex++;
+            loadLevel();
+            
+            resumeGame();
+        }
+
+        function pauseGame() {
+            isPaused = true;
+            clearInterval(spawnLoop);
+        }
+
+        function resumeGame() {
+            isPaused = false;
+            spawnLoop = setInterval(spawnBubble, 1500);
+        }
+
+        function updateStatus() {
+            scoreEl.innerText = score;
+            livesEl.innerText = '❤️'.repeat(lives);
+        }
+
+        function showFeedback(x, y, text) {
+            const el = document.createElement('div');
+            el.classList.add('feedback-text');
+            el.innerText = text;
+            el.style.left = x + 'px';
+            el.style.top = y + 'px';
+            document.body.appendChild(el);
+            
+            // 動畫
+            setTimeout(() => {
+                el.style.top = (y - 50) + 'px';
+                el.style.opacity = 1;
+            }, 10);
+
+            setTimeout(() => el.remove(), 600);
+        }
+
+    </script>
+</body>
+</html>
